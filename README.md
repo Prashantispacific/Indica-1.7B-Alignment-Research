@@ -1,6 +1,6 @@
 # Project Indica-1.7B: A Technical Retrospective on SLM Alignment
 
-> **Core Objective:** Evaluating the trade-offs between persona injection and logical reasoning in sub-2B parameter models.
+> **Goal:** Test how adding a Hinglish personality affects math and factual accuracy in a small language model (under 2 billion parameters).
 
 | Field | Details |
 | :--- | :--- |
@@ -13,57 +13,57 @@
 
 ---
 
-## 1. Post-Training Pipeline
+## 1. Training Pipeline
 
-The model was trained through a four-stage post-training architecture to adapt **Qwen3-1.7B** into a culturally grounded Hinglish assistant:
+The model went through four training steps to turn **Qwen3-1.7B** into a culturally aware Hinglish assistant:
 
-1. **Supervised Fine-Tuning (SFT):** Trained on ~10k rows of Indian Law (BNS / IPC) and domain-specific agricultural datasets.
-2. **Group Relative Policy Optimization (GRPO):** Applied reinforcement learning to incentivize Chain-of-Thought (CoT) reasoning inside `<think>` tags.
-3. **Direct Preference Optimization (DPO):** Aligned conversational tone toward a natural Hinglish persona ("Indian Friend" identity).
-4. **Quantization:** Exported to 4-bit GGUF using **Unsloth** for local edge inference via `Ollama` and `llama.cpp`.
+1. **Supervised Fine-Tuning (SFT):** Trained on ~10,000 rows of Indian law (BNS / IPC) and farming data.
+2. **Group Relative Policy Optimization (GRPO):** Used reinforcement learning to reward step-by-step thinking inside `<think>` tags.
+3. **Direct Preference Optimization (DPO):** Tuned the tone so the model speaks in a natural Hinglish style ("Indian Friend" persona).
+4. **Quantization:** Compressed the model to 4-bit GGUF using **Unsloth** so it runs locally on `Ollama` and `llama.cpp`.
 
 ---
 
-## 2. Research Findings: The Alignment Tax
+## 2. Key Finding: The Alignment Tax
 
-The primary empirical finding was a **zero-sum trade-off** between *persona fluidity* and *factual precision* at the 1.7B parameter scale.
+The main finding is a clear trade-off at the 1.7B size: making the model sound more natural and conversational hurt its factual and math accuracy.
 
-### Factual Regression (SFT vs. DPO)
+### Accuracy Drop (SFT vs. DPO)
 
-While the SFT checkpoint retained reliable arithmetic and domain recall, final DPO alignment induced severe catastrophic forgetting:
+The SFT version answered math and domain questions well, but the final DPO step made it forget much of what it had learned:
 
-| Evaluation Dimension | SFT Checkpoint | DPO Checkpoint (Final) |
+| Test Area | After SFT | After DPO (Final) |
 | :--- | :--- | :--- |
-| **Arithmetic ($12 \times 5$)** | **60** (Correct) | **7** (Hallucinated) |
-| **Hinglish Persona** | Functional / Robotic | Fluid ("AI Zindagi Manager") |
-| **Legal Precision (BNS/IPC)** | Moderate | High Drift |
+| **Math ($12 \times 5$)** | **60** (Correct) | **7** (Wrong) |
+| **Hinglish Tone** | Basic / Robotic | Natural ("AI Zindagi Manager") |
+| **Indian Law (BNS / IPC)** | Decent | Frequent mistakes |
 
-### Reasoning Bypass
+### Hollow Reasoning
 
-Although GRPO successfully taught the model the *syntactic structure* of reasoning (emitting `<think>` blocks), the 1.7B parameter capacity proved insufficient to preserve genuine multi-step logical computation once preference alignment was applied.
-
----
-
-## 3. Failure Analysis & Lessons Learned
-
-* **Parameter Capacity as Fixed Real Estate:** A 1.7B model has tight representational bandwidth. Simultaneously encoding Indian statutory law, agriculture, arithmetic, and a distinct bilingual persona caused capacity overflow—the model overwrote factual weights to accommodate stylistic fluency.
-* **The Empty-Thinking Reward Trap:** During GRPO, rewarding the mere presence of tokens inside `<think>` tags encouraged superficial reasoning traces. Future runs require **verifiable outcome rewards** (checking final mathematical or logical correctness) rather than structural rewards alone.
-* **Aggressive DPO Learning Rate:** The DPO step size was overly aggressive for a compact backbone, eroding the representations established during SFT.
+GRPO taught the model to open `<think>` blocks, so the format looked right. However, after DPO, the 1.7B model did not have enough capacity left to do real step-by-step logic inside those tags.
 
 ---
 
-## 4. Roadmap to v2.0
+## 3. What Went Wrong & Lessons Learned
 
-To resolve the tension between conversational tone and factual reliability, v2.0 will introduce three changes:
+* **Limited Model Size:** A 1.7B model has very little memory space. Trying to pack Indian law, agriculture, math, and a Hinglish persona into one small model caused crowding—the model overwrote facts to make room for speaking style.
+* **Rewarding Format Over Accuracy:** During GRPO, the reward function gave points just for writing text inside `<think>` tags. Future runs need rewards that check whether the final math or logic answer is actually right.
+* **DPO Learning Rate Was Too High:** The DPO step size was too large for a small model, wiping out a lot of the knowledge gained during SFT.
 
-1. **Scale Backbone Capacity:** Move to 3B–7B architectures (such as **Phi-4** or **Llama-3**) for greater representational headroom.
-2. **Replay / Anchor Mixing:** Mix 20% of the original math and legal SFT data into the DPO phase to anchor factual weights.
-3. **Verifiable Multi-Reward GRPO:** Enforce programmatic correctness checks on reasoning outputs before assigning positive rewards.
+---
+
+## 4. Plan for v2.0
+
+To keep both a natural Hinglish tone and accurate answers, v2.0 will make three changes:
+
+1. **Use a Larger Base Model:** Move to a 3B–7B model (such as **Phi-4** or **Llama-3**) for more learning capacity.
+2. **Mix SFT Data into DPO:** Include 20% of the original math and law SFT examples during DPO so the model does not forget facts.
+3. **Check Final Answers in GRPO:** Reward the model only when its reasoning leads to a verified correct answer.
 
 ---
 
 ## License & Acknowledgments
 
-This repository and its documentation are licensed under the **Apache License 2.0**—see the [LICENSE](LICENSE) file for details, aligning with the upstream **Qwen3-1.7B** base model license.
+This repository and its documentation are licensed under the **Apache License 2.0**—see the [LICENSE](LICENSE) file for details, matching the upstream **Qwen3-1.7B** base model license.
 
-Built with **Unsloth** for memory-efficient fine-tuning and open datasets from the **Hugging Face** ecosystem.
+Built with **Unsloth** for fast fine-tuning and open datasets from **Hugging Face**.
