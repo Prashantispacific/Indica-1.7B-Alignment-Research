@@ -1,71 +1,68 @@
 # Project Indica-1.7B: A Technical Retrospective on SLM Alignment
 
-> **Status:** Experimental / Research Prototype  
-> **Author:** Prashant ([prash616](https://huggingface.co/prash616))  
-> **Base Architecture:** Qwen3-1.7B  
-> **Focus:** Trade-offs between persona injection and logical reasoning in sub-2B parameter models
+> **Core Objective:** Evaluating the trade-offs between persona injection and logical reasoning in sub-2B parameter models.
+
+| Field | Details |
+| :--- | :--- |
+| **Status** | Experimental / Research Prototype |
+| **Base Model** | Qwen3-1.7B |
+| **Developer** | Prashant ([prash616](https://huggingface.co/prash616)) |
+| **Full Weights** | [prash616/Indica-1.7B](https://huggingface.co/prash616/Indica-1.7B) |
+| **Quantized (GGUF)** | [prash616/Indica-1.7B-GGUF](https://huggingface.co/prash616/Indica-1.7B-GGUF) |
 
 ---
 
-## Model Artifacts
+## 1. Post-Training Pipeline
 
-| Artifact | Format | Repository |
-| :--- | :--- | :--- |
-| **Indica-1.7B** | Merged / Full Weights | [prash616/Indica-1.7B](https://huggingface.co/prash616/Indica-1.7B) |
-| **Indica-1.7B-GGUF** | 4-bit Quantized (Ollama / llama.cpp) | [prash616/Indica-1.7B-GGUF](https://huggingface.co/prash616/Indica-1.7B-GGUF) |
+The model was trained through a four-stage post-training architecture to adapt **Qwen3-1.7B** into a culturally grounded Hinglish assistant:
 
----
-
-## 4-Stage Post-Training Pipeline
-
-1. **Supervised Fine-Tuning (SFT):** Trained on ~10k rows of Indian Law (BNS/IPC) and specialized agricultural datasets.
+1. **Supervised Fine-Tuning (SFT):** Trained on ~10k rows of Indian Law (BNS / IPC) and domain-specific agricultural datasets.
 2. **Group Relative Policy Optimization (GRPO):** Applied reinforcement learning to incentivize Chain-of-Thought (CoT) reasoning inside `<think>` tags.
-3. **Direct Preference Optimization (DPO):** Aligned output tone toward a conversational Hinglish persona ("Indian Friend" identity).
-4. **Quantization:** Exported to 4-bit GGUF via **Unsloth** for local, edge-device inference.
+3. **Direct Preference Optimization (DPO):** Aligned conversational tone toward a natural Hinglish persona ("Indian Friend" identity).
+4. **Quantization:** Exported to 4-bit GGUF using **Unsloth** for local edge inference via `Ollama` and `llama.cpp`.
 
 ---
 
-## Research Findings: The Alignment Tax
+## 2. Research Findings: The Alignment Tax
 
-A key observation from this experiment is the capacity trade-off between **persona fluency** and **factual/logical precision** in Small Language Models (SLMs).
+The primary empirical finding was a **zero-sum trade-off** between *persona fluidity* and *factual precision* at the 1.7B parameter scale.
 
-### 1. Factual Regression (SFT vs. DPO)
+### Factual Regression (SFT vs. DPO)
 
-While the SFT checkpoint retained baseline arithmetic and domain recall, the subsequent DPO stage induced catastrophic forgetting:
+While the SFT checkpoint retained reliable arithmetic and domain recall, final DPO alignment induced severe catastrophic forgetting:
 
-| Benchmark / Behavior | SFT Checkpoint | DPO Checkpoint (Final) |
+| Evaluation Dimension | SFT Checkpoint | DPO Checkpoint (Final) |
 | :--- | :--- | :--- |
 | **Arithmetic ($12 \times 5$)** | **60** (Correct) | **7** (Hallucinated) |
 | **Hinglish Persona** | Functional / Robotic | Fluid ("AI Zindagi Manager") |
-| **Legal Precision** | Moderate | High Drift |
+| **Legal Precision (BNS/IPC)** | Moderate | High Drift |
 
-### 2. Reasoning Bypass
+### Reasoning Bypass
 
-Although the model learned the structural formatting of `<think>` blocks during GRPO, the 1.7B parameter budget was insufficient to preserve valid step-by-step logical compute once DPO shifted token probabilities toward stylistic fluency.
-
----
-
-## Failure Analysis & Lessons Learned
-
-* **Parameter Capacity Constraints:** A 1.7B model has limited representational bandwidth. Jointly optimizing for Indian legal statutes, agriculture, arithmetic, and a distinct colloquial persona caused representational interference, overwriting factual weights in favor of stylistic patterns.
-* **Reward Hacking in GRPO:** Without outcome verification, the policy learned that emitting *any* tokens inside `<think>` tags satisfied formatting rewards—leading to superficial or ungrounded reasoning traces.
-* **Aggressive DPO Learning Rate:** An elevated learning rate during preference optimization accelerated drift away from the SFT reference distribution, degrading core reasoning capabilities.
+Although GRPO successfully taught the model the *syntactic structure* of reasoning (emitting `<think>` blocks), the 1.7B parameter capacity proved insufficient to preserve genuine multi-step logical computation once preference alignment was applied.
 
 ---
 
-## Roadmap for v2.0
+## 3. Failure Analysis & Lessons Learned
 
-* **Model Scaling (3B–7B):** Migrate to higher-capacity backbones (such as Llama-3 or Phi-4 class models) to expand representational headroom.
-* **Data Replay / Anchoring:** Mix ~20% of the core math and legal SFT data into the DPO preference phase to regularize against catastrophic forgetting.
-* **Verifiable Rewards (RLVR):** Replace format-only GRPO rewards with deterministic outcome verification for math and structured logic tasks.
+* **Parameter Capacity as Fixed Real Estate:** A 1.7B model has tight representational bandwidth. Simultaneously encoding Indian statutory law, agriculture, arithmetic, and a distinct bilingual persona caused capacity overflow—the model overwrote factual weights to accommodate stylistic fluency.
+* **The Empty-Thinking Reward Trap:** During GRPO, rewarding the mere presence of tokens inside `<think>` tags encouraged superficial reasoning traces. Future runs require **verifiable outcome rewards** (checking final mathematical or logical correctness) rather than structural rewards alone.
+* **Aggressive DPO Learning Rate:** The DPO step size was overly aggressive for a compact backbone, eroding the representations established during SFT.
+
+---
+
+## 4. Roadmap to v2.0
+
+To resolve the tension between conversational tone and factual reliability, v2.0 will introduce three changes:
+
+1. **Scale Backbone Capacity:** Move to 3B–7B architectures (such as **Phi-4** or **Llama-3**) for greater representational headroom.
+2. **Replay / Anchor Mixing:** Mix 20% of the original math and legal SFT data into the DPO phase to anchor factual weights.
+3. **Verifiable Multi-Reward GRPO:** Enforce programmatic correctness checks on reasoning outputs before assigning positive rewards.
 
 ---
 
 ## Acknowledgments
 
-* **Unsloth AI** for memory-efficient fine-tuning and GGUF quantization tooling.
-* **Hugging Face** community for open datasets and model hosting.
+Built with **Unsloth** for memory-efficient fine-tuning and open datasets from the **Hugging Face** ecosystem.
 
----
-
-*Released for educational and research purposes to document post-training alignment dynamics in sub-2B language models.*
+*Released for educational and research purposes to document post-training alignment dynamics in Small Language Models.*
